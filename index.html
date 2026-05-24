@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=600, height=600, initial-scale=1.0, user-scalable=no">
+  <title>MemoryGlass</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      width: 600px;
+      height: 600px;
+      overflow: hidden;
+      background: #000;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      color: #fff;
+    }
+
+    /* ── Screens ── */
+    .screen {
+      display: none;
+      width: 600px;
+      height: 600px;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 32px;
+    }
+    .screen.active { display: flex; }
+
+    /* ── Typography ── */
+    h1 { font-size: 28px; font-weight: 700; letter-spacing: 1px; color: #00d4ff; margin-bottom: 6px; }
+    h2 { font-size: 22px; font-weight: 600; color: #00d4ff; margin-bottom: 24px; text-align: center; }
+    .subtitle { font-size: 14px; color: #888; margin-bottom: 40px; letter-spacing: 2px; text-transform: uppercase; }
+    .hint { font-size: 13px; color: #555; margin-top: 20px; text-align: center; }
+
+    /* ── Menu / List items ── */
+    .menu { width: 100%; display: flex; flex-direction: column; gap: 10px; }
+
+    .focusable {
+      width: 100%;
+      min-height: 68px;
+      padding: 14px 20px;
+      background: #111;
+      border: 2px solid #222;
+      border-radius: 10px;
+      color: #fff;
+      font-size: 20px;
+      font-weight: 500;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      transition: border-color 150ms, background 150ms;
+    }
+    .focusable:focus {
+      outline: none;
+      border-color: #00d4ff;
+      background: #0a1a1f;
+      box-shadow: 0 0 18px rgba(0,212,255,0.25);
+    }
+    .focusable .icon { font-size: 26px; width: 36px; text-align: center; flex-shrink: 0; }
+    .focusable .label { flex: 1; }
+    .focusable .meta { font-size: 13px; color: #555; font-weight: 400; }
+
+    /* ── Confirm / result card ── */
+    .card {
+      width: 100%;
+      background: #0d1f14;
+      border: 2px solid #00d4ff;
+      border-radius: 14px;
+      padding: 28px 24px;
+      text-align: center;
+      margin-bottom: 24px;
+    }
+    .card .object-icon { font-size: 52px; margin-bottom: 12px; }
+    .card .object-name { font-size: 26px; font-weight: 700; color: #fff; margin-bottom: 8px; }
+    .card .location-row { font-size: 20px; color: #00d4ff; margin-bottom: 6px; }
+    .card .time-row { font-size: 15px; color: #666; }
+    .card .address-row { font-size: 13px; color: #444; margin-top: 6px; }
+
+    /* ── Section label ── */
+    .section-label {
+      font-size: 12px;
+      color: #444;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      align-self: flex-start;
+      margin-bottom: 10px;
+    }
+
+    /* ── Status bar ── */
+    .status-bar {
+      position: absolute;
+      bottom: 18px;
+      left: 0; right: 0;
+      text-align: center;
+      font-size: 12px;
+      color: #333;
+      letter-spacing: 1px;
+    }
+
+    /* ── Empty state ── */
+    .empty {
+      text-align: center;
+      color: #444;
+      font-size: 18px;
+      line-height: 1.6;
+      margin-top: 10px;
+    }
+    .empty .empty-icon { font-size: 48px; margin-bottom: 16px; }
+
+    /* ── GPS badge ── */
+    .gps-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 12px;
+      color: #2a7a2a;
+      background: #0a1a0a;
+      border: 1px solid #1a4a1a;
+      border-radius: 20px;
+      padding: 3px 10px;
+      margin-top: 8px;
+    }
+
+    /* ── Scrollable list ── */
+    .scroll-list {
+      width: 100%;
+      max-height: 460px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      scrollbar-width: none;
+    }
+    .scroll-list::-webkit-scrollbar { display: none; }
+
+    /* ── Back button row ── */
+    .back-row {
+      position: absolute;
+      top: 18px;
+      left: 24px;
+    }
+    .back-btn {
+      background: none;
+      border: none;
+      color: #444;
+      font-size: 13px;
+      cursor: pointer;
+      padding: 8px 0;
+      letter-spacing: 1px;
+    }
+    .back-btn:focus {
+      outline: none;
+      color: #00d4ff;
+    }
+  </style>
+</head>
+<body>
+
+<!-- ══════════════════════════════════════════════
+     SCREEN: Home
+══════════════════════════════════════════════ -->
+<div id="screen-home" class="screen active">
+  <h1>MemoryGlass</h1>
+  <p class="subtitle">Your wearable memory</p>
+  <div class="menu">
+    <button class="focusable" id="btn-save" onclick="goTo('screen-pick-object')">
+      <span class="icon">💾</span>
+      <span class="label">Remember something</span>
+    </button>
+    <button class="focusable" id="btn-recall" onclick="goTo('screen-recall')">
+      <span class="icon">🔍</span>
+      <span class="label">Find something</span>
+    </button>
+    <button class="focusable" id="btn-history" onclick="goTo('screen-history')">
+      <span class="icon">📋</span>
+      <span class="label">History</span>
+    </button>
+  </div>
+  <div class="status-bar" id="home-status">Loading…</div>
+</div>
+
+<!-- ══════════════════════════════════════════════
+     SCREEN: Pick Object (Save flow)
+══════════════════════════════════════════════ -->
+<div id="screen-pick-object" class="screen">
+  <div class="back-row">
+    <button class="focusable back-btn" onclick="goTo('screen-home')">← Back</button>
+  </div>
+  <h2>What are you putting down?</h2>
+  <div class="menu" id="object-list">
+    <!-- populated by JS -->
+  </div>
+  <p class="hint">↑ ↓ to navigate · Enter to select</p>
+</div>
+
+<!-- ══════════════════════════════════════════════
+     SCREEN: Pick Room (Save flow)
+══════════════════════════════════════════════ -->
+<div id="screen-pick-room" class="screen">
+  <div class="back-row">
+    <button class="focusable back-btn" onclick="goTo('screen-pick-object')">← Back</button>
+  </div>
+  <h2>Where are you leaving it?</h2>
+  <div class="menu" id="room-list">
+    <!-- populated by JS -->
+  </div>
+  <p class="hint">↑ ↓ to navigate · Enter to select</p>
+</div>
+
+<!-- ══════════════════════════════════════════════
+     SCREEN: Confirm Save
+══════════════════════════════════════════════ -->
+<div id="screen-confirm" class="screen">
+  <h2>Saved ✓</h2>
+  <div class="card" id="confirm-card">
+    <div class="object-icon" id="confirm-icon"></div>
+    <div class="object-name" id="confirm-name"></div>
+    <div class="location-row" id="confirm-room"></div>
+    <div class="time-row" id="confirm-time"></div>
+    <div id="confirm-gps" class="gps-badge" style="display:none">📍 Location saved</div>
+  </div>
+  <button class="focusable" onclick="goTo('screen-home')" style="width:100%">
+    <span class="icon">🏠</span>
+    <span class="label">Back to home</span>
+  </button>
+</div>
+
+<!-- ══════════════════════════════════════════════
+     SCREEN: Recall — pick object
+══════════════════════════════════════════════ -->
+<div id="screen-recall" class="screen">
+  <div class="back-row">
+    <button class="focusable back-btn" onclick="goTo('screen-home')">← Back</button>
+  </div>
+  <h2>What are you looking for?</h2>
+  <div class="menu" id="recall-list">
+    <!-- populated by JS -->
+  </div>
+  <p class="hint">↑ ↓ to navigate · Enter to select</p>
+</div>
+
+<!-- ══════════════════════════════════════════════
+     SCREEN: Recall Result
+══════════════════════════════════════════════ -->
+<div id="screen-result" class="screen">
+  <div class="back-row">
+    <button class="focusable back-btn" onclick="goTo('screen-recall')">← Back</button>
+  </div>
+  <div class="card" id="result-card">
+    <div class="object-icon" id="result-icon"></div>
+    <div class="object-name" id="result-name"></div>
+    <div class="location-row" id="result-room"></div>
+    <div class="time-row" id="result-time"></div>
+    <div class="address-row" id="result-address"></div>
+  </div>
+  <button class="focusable" onclick="goTo('screen-home')" style="width:100%">
+    <span class="icon">🏠</span>
+    <span class="label">Back to home</span>
+  </button>
+</div>
+
+<!-- ══════════════════════════════════════════════
+     SCREEN: History
+══════════════════════════════════════════════ -->
+<div id="screen-history" class="screen" style="justify-content: flex-start; padding-top: 48px;">
+  <div class="back-row">
+    <button class="focusable back-btn" onclick="goTo('screen-home')">← Back</button>
+  </div>
+  <h2>History</h2>
+  <div class="scroll-list" id="history-list">
+    <!-- populated by JS -->
+  </div>
+</div>
+
+<script>
+// ── Data ────────────────────────────────────────
+
+const OBJECTS = [
+  { id: 'keys',       label: 'Keys',       icon: '🔑' },
+  { id: 'wallet',     label: 'Wallet',     icon: '👛' },
+  { id: 'phone',      label: 'Phone',      icon: '📱' },
+  { id: 'glasses',    label: 'Glasses',    icon: '👓' },
+  { id: 'bag',        label: 'Bag',        icon: '👜' },
+  { id: 'medication', label: 'Medication', icon: '💊' },
+];
+
+const ROOMS = [
+  { id: 'kitchen',     label: 'Kitchen',      icon: '🍳' },
+  { id: 'living',      label: 'Living room',  icon: '🛋️' },
+  { id: 'bedroom',     label: 'Bedroom',      icon: '🛏️' },
+  { id: 'bathroom',    label: 'Bathroom',     icon: '🚿' },
+  { id: 'office',      label: 'Office',       icon: '💼' },
+  { id: 'hallway',     label: 'Hallway',      icon: '🚪' },
+  { id: 'garage',      label: 'Garage',       icon: '🚗' },
+  { id: 'car',         label: 'In the car',   icon: '🚘' },
+  { id: 'outside',     label: 'Outside',      icon: '🌳' },
+  { id: 'restaurant',  label: 'Restaurant',   icon: '🍽️' },
+  { id: 'other',       label: 'Other',        icon: '📍' },
+];
+
+// ── State ────────────────────────────────────────
+
+let selectedObject = null;
+let selectedRoom   = null;
+let pendingGps     = null;
+
+// ── Storage helpers ──────────────────────────────
+
+function loadMemories() {
+  try { return JSON.parse(localStorage.getItem('mg_memories') || '[]'); }
+  catch(e) { return []; }
+}
+
+function saveMemories(arr) {
+  localStorage.setItem('mg_memories', JSON.stringify(arr));
+}
+
+function addMemory(obj, room, gps) {
+  const memories = loadMemories();
+  memories.unshift({
+    id:        Date.now(),
+    objectId:  obj.id,
+    label:     obj.label,
+    icon:      obj.icon,
+    roomId:    room.id,
+    roomLabel: room.label,
+    roomIcon:  room.icon,
+    timestamp: Date.now(),
+    gps:       gps || null,
+    address:   null,
+    photo:     null,        // reserved for camera support
+  });
+  // keep last 100 records
+  if (memories.length > 100) memories.splice(100);
+  saveMemories(memories);
+  return memories[0];
+}
+
+function getLatestForObject(objectId) {
+  const memories = loadMemories();
+  return memories.find(m => m.objectId === objectId) || null;
+}
+
+// ── GPS ──────────────────────────────────────────
+
+function captureGps(callback) {
+  if (!navigator.geolocation) { callback(null); return; }
+  navigator.geolocation.getCurrentPosition(
+    pos => callback({ lat: pos.coords.latitude, lng: pos.coords.longitude, acc: pos.coords.accuracy }),
+    ()  => callback(null),
+    { enableHighAccuracy: false, timeout: 10000, maximumAge: 30000 }
+  );
+}
+
+function reverseGeocode(lat, lng, callback) {
+  // Uses the free Nominatim API (no key needed, rate-limited)
+  const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}`;
+  fetch(url, { headers: { 'Accept-Language': 'en' } })
+    .then(r => r.json())
+    .then(d => {
+      const a = d.address || {};
+      const parts = [
+        a.amenity || a.shop || a.building,
+        a.road,
+        a.suburb || a.neighbourhood,
+        a.city || a.town || a.village,
+      ].filter(Boolean);
+      callback(parts.length ? parts.join(', ') : null);
+    })
+    .catch(() => callback(null));
+}
+
+// ── Navigation ───────────────────────────────────
+
+function goTo(screenId) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  const screen = document.getElementById(screenId);
+  screen.classList.add('active');
+
+  // Populate dynamic screens
+  if (screenId === 'screen-pick-object') buildObjectList();
+  if (screenId === 'screen-pick-room')   buildRoomList();
+  if (screenId === 'screen-recall')      buildRecallList();
+  if (screenId === 'screen-history')     buildHistory();
+  if (screenId === 'screen-home')        updateHomeStatus();
+
+  // Auto-focus first focusable element
+  setTimeout(() => {
+    const first = screen.querySelector('.focusable');
+    if (first) first.focus();
+  }, 50);
+}
+
+// ── Build screens ────────────────────────────────
+
+function buildObjectList() {
+  const el = document.getElementById('object-list');
+  el.innerHTML = OBJECTS.map(obj => `
+    <button class="focusable" onclick="selectObject('${obj.id}')">
+      <span class="icon">${obj.icon}</span>
+      <span class="label">${obj.label}</span>
+    </button>
+  `).join('');
+}
+
+function buildRoomList() {
+  const el = document.getElementById('room-list');
+  el.innerHTML = ROOMS.map(room => `
+    <button class="focusable" onclick="selectRoom('${room.id}')">
+      <span class="icon">${room.icon}</span>
+      <span class="label">${room.label}</span>
+    </button>
+  `).join('');
+}
+
+function buildRecallList() {
+  const el = document.getElementById('recall-list');
+  const memories = loadMemories();
+  const savedIds = new Set(memories.map(m => m.objectId));
+
+  if (savedIds.size === 0) {
+    el.innerHTML = `<div class="empty">
+      <div class="empty-icon">🔍</div>
+      Nothing saved yet.<br>Use "Remember something"<br>to get started.
+    </div>`;
+    return;
+  }
+
+  el.innerHTML = OBJECTS
+    .filter(obj => savedIds.has(obj.id))
+    .map(obj => {
+      const latest = getLatestForObject(obj.id);
+      const ago = latest ? timeAgo(latest.timestamp) : '';
+      return `
+        <button class="focusable" onclick="recallObject('${obj.id}')">
+          <span class="icon">${obj.icon}</span>
+          <span class="label">${obj.label}
+            <span class="meta">${latest ? latest.roomLabel + ' · ' + ago : ''}</span>
+          </span>
+        </button>`;
+    }).join('');
+}
+
+function buildHistory() {
+  const el = document.getElementById('history-list');
+  const memories = loadMemories();
+
+  if (memories.length === 0) {
+    el.innerHTML = `<div class="empty">
+      <div class="empty-icon">📋</div>
+      No history yet.
+    </div>`;
+    return;
+  }
+
+  el.innerHTML = memories.slice(0, 30).map(m => `
+    <div class="focusable" tabindex="0">
+      <span class="icon">${m.icon}</span>
+      <span class="label">${m.label}
+        <span class="meta">${m.roomIcon} ${m.roomLabel} · ${timeAgo(m.timestamp)}</span>
+      </span>
+    </div>
+  `).join('');
+}
+
+function updateHomeStatus() {
+  const memories = loadMemories();
+  const el = document.getElementById('home-status');
+  el.textContent = memories.length === 0
+    ? 'No items saved yet'
+    : memories.length + ' item' + (memories.length !== 1 ? 's' : '') + ' remembered';
+}
+
+// ── Actions ──────────────────────────────────────
+
+function selectObject(objectId) {
+  selectedObject = OBJECTS.find(o => o.id === objectId);
+  // Start GPS fetch in background immediately
+  pendingGps = null;
+  captureGps(gps => { pendingGps = gps; });
+  goTo('screen-pick-room');
+}
+
+function selectRoom(roomId) {
+  selectedRoom = ROOMS.find(r => r.id === roomId);
+
+  // Save immediately with whatever GPS we have (may still be fetching)
+  function doSave(gps) {
+    const record = addMemory(selectedObject, selectedRoom, gps);
+
+    // Try to reverse-geocode if we have GPS and it looks like we're away from home
+    if (gps) {
+      reverseGeocode(gps.lat, gps.lng, address => {
+        if (address) {
+          const memories = loadMemories();
+          const idx = memories.findIndex(m => m.id === record.id);
+          if (idx !== -1) {
+            memories[idx].address = address;
+            saveMemories(memories);
+          }
+        }
+      });
+    }
+
+    showConfirm(record, !!gps);
+  }
+
+  // If GPS is still pending, wait up to 3s then save anyway
+  if (pendingGps !== null) {
+    doSave(pendingGps);
+  } else {
+    let saved = false;
+    const timeout = setTimeout(() => {
+      if (!saved) { saved = true; doSave(null); }
+    }, 3000);
+    // Poll for GPS result
+    const interval = setInterval(() => {
+      if (pendingGps !== null) {
+        clearTimeout(timeout);
+        clearInterval(interval);
+        if (!saved) { saved = true; doSave(pendingGps); }
+      }
+    }, 200);
+  }
+}
+
+function showConfirm(record, hasGps) {
+  document.getElementById('confirm-icon').textContent = record.icon;
+  document.getElementById('confirm-name').textContent = record.label;
+  document.getElementById('confirm-room').textContent = record.roomIcon + '  ' + record.roomLabel;
+  document.getElementById('confirm-time').textContent = 'Just now';
+  document.getElementById('confirm-gps').style.display = hasGps ? 'inline-flex' : 'none';
+  goTo('screen-confirm');
+}
+
+function recallObject(objectId) {
+  const record = getLatestForObject(objectId);
+  if (!record) return;
+
+  const obj = OBJECTS.find(o => o.id === objectId);
+  document.getElementById('result-icon').textContent = record.icon;
+  document.getElementById('result-name').textContent = record.label;
+  document.getElementById('result-room').textContent = record.roomIcon + '  ' + record.roomLabel;
+  document.getElementById('result-time').textContent = 'Last seen ' + timeAgo(record.timestamp);
+
+  const addrEl = document.getElementById('result-address');
+  if (record.address) {
+    addrEl.textContent = '📍 ' + record.address;
+    addrEl.style.display = 'block';
+  } else {
+    addrEl.style.display = 'none';
+  }
+
+  goTo('screen-result');
+}
+
+// ── Utilities ────────────────────────────────────
+
+function timeAgo(ts) {
+  const secs = Math.floor((Date.now() - ts) / 1000);
+  if (secs < 60)   return 'just now';
+  if (secs < 3600) return Math.floor(secs/60) + ' min ago';
+  if (secs < 86400) {
+    const h = Math.floor(secs/3600);
+    return h + ' hr' + (h !== 1 ? 's' : '') + ' ago';
+  }
+  const d = Math.floor(secs/86400);
+  return d + ' day' + (d !== 1 ? 's' : '') + ' ago';
+}
+
+// ── D-pad navigation ─────────────────────────────
+
+const DPAD = { UP:'ArrowUp', DOWN:'ArrowDown', LEFT:'ArrowLeft', RIGHT:'ArrowRight', SELECT:'Enter', BACK:'Escape' };
+
+function moveFocus(dir) {
+  const screen = document.querySelector('.screen.active');
+  const focusables = Array.from(screen.querySelectorAll('.focusable:not([disabled])'));
+  if (!focusables.length) return;
+  let idx = focusables.indexOf(document.activeElement);
+  if (idx === -1) { focusables[0].focus(); return; }
+  const next = (dir === 'up' || dir === 'left')
+    ? (idx > 0 ? idx - 1 : focusables.length - 1)
+    : (idx < focusables.length - 1 ? idx + 1 : 0);
+  focusables[next].focus();
+  focusables[next].scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+
+document.addEventListener('keydown', function(e) {
+  switch(e.key) {
+    case DPAD.UP:    moveFocus('up');   break;
+    case DPAD.DOWN:  moveFocus('down'); break;
+    case DPAD.LEFT:  moveFocus('left'); break;
+    case DPAD.RIGHT: moveFocus('right');break;
+    case DPAD.SELECT:
+      if (document.activeElement.classList.contains('focusable')) {
+        document.activeElement.click();
+      }
+      break;
+    case DPAD.BACK:
+      const backBtn = document.querySelector('.screen.active .back-btn');
+      if (backBtn) backBtn.click();
+      break;
+    default: return;
+  }
+  e.preventDefault();
+});
+
+// ── Init ─────────────────────────────────────────
+
+updateHomeStatus();
+setTimeout(() => {
+  const first = document.querySelector('#screen-home .focusable');
+  if (first) first.focus();
+}, 100);
+</script>
+</body>
+</html>
