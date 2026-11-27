@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>T-Log</title>
+  <meta name="description" content="Track testosterone injections, daily check-ins, weight, mood, energy and mental sharpness.">
+  <meta name="theme-color" content="#0f1522">
+  <meta name="mobile-web-app-capable" content="yes">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><img src="icons/icon-192.png" alt="" width="28" height="28"> T-Log</div>
+    <div class="topdate" id="topDate"></div>
+  </header>
+
+  <main>
+    <!-- ───────── TODAY ───────── -->
+    <section class="view active" id="view-today">
+      <div class="card due" id="dueCard"></div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>Daily check-in</h2>
+          <input type="date" id="ciDate" class="date-pill" aria-label="Check-in date">
+        </div>
+        <form id="checkinForm" autocomplete="off">
+          <label class="field">
+            <span>Weight</span>
+            <div class="input-unit">
+              <input type="number" inputmode="decimal" step="0.1" min="0" id="ciWeight" placeholder="—">
+              <span class="unit" id="ciWeightUnit">lb</span>
+            </div>
+          </label>
+          <div id="ratingFields"></div>
+          <fieldset class="field">
+            <legend>Side effects today</legend>
+            <div class="chips" id="sideChips"></div>
+          </fieldset>
+          <label class="field">
+            <span>Notes</span>
+            <textarea id="ciNotes" rows="3" placeholder="How do you feel? Workouts, diet, stress, anything notable…"></textarea>
+          </label>
+          <button type="submit" class="btn primary block" id="ciSave">Save check-in</button>
+        </form>
+      </div>
+
+      <div class="card">
+        <h2>Last 7 days</h2>
+        <div class="stats" id="weekStats"></div>
+      </div>
+    </section>
+
+    <!-- ───────── INJECT ───────── -->
+    <section class="view" id="view-inject">
+      <div class="card">
+        <div class="card-head">
+          <h2 id="injTitle">Log injection</h2>
+          <button type="button" class="btn ghost small" id="injCancelEdit" hidden>Cancel edit</button>
+        </div>
+        <form id="injForm" autocomplete="off">
+          <label class="field">
+            <span>Date &amp; time</span>
+            <input type="datetime-local" id="injAt" required>
+          </label>
+          <label class="field">
+            <span>Compound</span>
+            <input type="text" id="injCompound" list="compoundList" required>
+            <datalist id="compoundList">
+              <option value="Testosterone Cypionate">
+              <option value="Testosterone Enanthate">
+              <option value="Testosterone Propionate">
+              <option value="Testosterone Undecanoate">
+              <option value="Testosterone Cream/Gel">
+            </datalist>
+          </label>
+          <div class="row2">
+            <label class="field">
+              <span>Dose</span>
+              <div class="input-unit">
+                <input type="number" inputmode="decimal" step="0.5" min="0" id="injDose" required>
+                <span class="unit">mg</span>
+              </div>
+            </label>
+            <label class="field">
+              <span>Concentration</span>
+              <div class="input-unit">
+                <input type="number" inputmode="decimal" step="1" min="0" id="injConc">
+                <span class="unit">mg/mL</span>
+              </div>
+            </label>
+          </div>
+          <p class="calc" id="injVolume"></p>
+          <fieldset class="field">
+            <legend>Injection site <span class="muted" id="siteHint"></span></legend>
+            <div class="site-grid" id="siteGrid"></div>
+          </fieldset>
+          <label class="field">
+            <span>Notes</span>
+            <textarea id="injNotes" rows="2" placeholder="Needle gauge, PIP, batch, etc."></textarea>
+          </label>
+          <button type="submit" class="btn primary block" id="injSave">Save injection</button>
+        </form>
+      </div>
+
+      <div class="card">
+        <h2>Recent injections</h2>
+        <div id="injRecent" class="list"></div>
+      </div>
+    </section>
+
+    <!-- ───────── TRENDS ───────── -->
+    <section class="view" id="view-trends">
+      <div class="seg" id="rangeSeg" role="tablist" aria-label="Time range">
+        <button data-range="14">14d</button>
+        <button data-range="30" class="on">30d</button>
+        <button data-range="90">90d</button>
+        <button data-range="365">1y</button>
+        <button data-range="0">All</button>
+      </div>
+      <div id="charts"></div>
+      <div class="card">
+        <h2>By day of injection cycle</h2>
+        <p class="muted small">Average rating by days since your last injection. Darker = higher. Helps spot peaks and troughs.</p>
+        <div id="cycleTable"></div>
+        <div id="cycleInsights" class="insights"></div>
+      </div>
+    </section>
+
+    <!-- ───────── HISTORY ───────── -->
+    <section class="view" id="view-history">
+      <div class="seg" id="histSeg">
+        <button data-filter="all" class="on">All</button>
+        <button data-filter="inj">Injections</button>
+        <button data-filter="ci">Check-ins</button>
+      </div>
+      <div id="historyList" class="list"></div>
+    </section>
+
+    <!-- ───────── SETTINGS ───────── -->
+    <section class="view" id="view-settings">
+      <div class="card">
+        <h2>Protocol</h2>
+        <label class="field"><span>Default compound</span>
+          <input type="text" id="setCompound" list="compoundList"></label>
+        <div class="row2">
+          <label class="field"><span>Default dose (mg)</span>
+            <input type="number" inputmode="decimal" step="0.5" min="0" id="setDose"></label>
+          <label class="field"><span>Concentration (mg/mL)</span>
+            <input type="number" inputmode="decimal" step="1" min="0" id="setConc"></label>
+        </div>
+        <label class="field"><span>Inject every (days)</span>
+          <input type="number" inputmode="decimal" step="0.5" min="0.5" id="setInterval"></label>
+        <fieldset class="field">
+          <legend>Sites in rotation</legend>
+          <div class="chips" id="setSites"></div>
+        </fieldset>
+      </div>
+
+      <div class="card">
+        <h2>Display</h2>
+        <div class="row2">
+          <label class="field"><span>Weight unit</span>
+            <select id="setUnit"><option value="lb">lb</option><option value="kg">kg</option></select></label>
+          <label class="field"><span>Theme</span>
+            <select id="setTheme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Reminders</h2>
+        <p class="muted small">Adds a repeating event (with alert) to Samsung Calendar / Google Calendar, starting on your next due date.</p>
+        <label class="field"><span>Reminder time</span><input type="time" id="setRemTime" value="09:00"></label>
+        <button class="btn block" id="btnIcs">Add injection reminder</button>
+        <button class="btn block" id="btnIcsDaily">Add daily check-in reminder</button>
+      </div>
+
+      <div class="card">
+        <h2>Your data</h2>
+        <p class="muted small">Everything stays on this phone. Back up regularly — clearing browser data or uninstalling deletes it.</p>
+        <p class="muted small" id="storageInfo"></p>
+        <button class="btn block" id="btnExport">Back up (JSON)</button>
+        <button class="btn block" id="btnImport">Restore from backup</button>
+        <input type="file" id="importFile" accept="application/json,.json" hidden>
+        <div class="row2">
+          <button class="btn" id="btnCsvCi">Check-ins CSV</button>
+          <button class="btn" id="btnCsvInj">Injections CSV</button>
+        </div>
+        <button class="btn danger block" id="btnErase">Erase all data</button>
+      </div>
+
+      <p class="disclaimer">T-Log is a personal log, not medical advice. Follow your prescriber's instructions and share your data with them.</p>
+    </section>
+  </main>
+
+  <nav class="tabbar" id="tabbar">
+    <button data-view="today" class="on"><svg viewBox="0 0 24 24"><path d="M4 11.5 12 5l8 6.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/></svg>Today</button>
+    <button data-view="inject"><svg viewBox="0 0 24 24"><path d="m18 2 4 4M17 7l3-3M19 9 8.7 19.3a1 1 0 0 1-1.4 0l-2.6-2.6a1 1 0 0 1 0-1.4L15 5M9 11l4 4M5 19l-3 3M14 4l6 6"/></svg>Inject</button>
+    <button data-view="trends"><svg viewBox="0 0 24 24"><path d="M3 3v18h18M7 15l4-5 3 3 5-7"/></svg>Trends</button>
+    <button data-view="history"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2"/></svg>History</button>
+    <button data-view="settings"><svg viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Settings</button>
+  </nav>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <div class="tip" id="tip" hidden></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
